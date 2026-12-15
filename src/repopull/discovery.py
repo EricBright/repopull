@@ -140,7 +140,10 @@ def discover_repos(
         if depth >= max_depth:
             dirnames[:] = []
 
-    return sorted(found, key=lambda ref: ref.label)
+    # Case-insensitive so an uppercase name does not split the list into two
+    # alphabetical runs. The original label is the tie-break for names that
+    # differ only in case, keeping the order deterministic.
+    return sorted(found, key=lambda ref: (ref.label.casefold(), ref.label))
 
 
 def sweep_stale_clones(

@@ -136,12 +136,12 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_results_are_sorted(self) -> None:
         root = self._root()
-        for name in ("zeta", "alpha", "mike"):
+        for name in ("zeta", "alpha", "mike", "Beta", "ALPHA"):
             (root / name / ".git").mkdir(parents=True)
 
         labels = [ref.label for ref in discover_repos(root, max_depth=2)]
 
-        self.assertEqual(labels, ["alpha", "mike", "zeta"])
+        self.assertEqual(labels, ["ALPHA", "alpha", "Beta", "mike", "zeta"])
 
     def test_sweep_removes_only_abandoned_clone_folders(self) -> None:
         root = self._root()
