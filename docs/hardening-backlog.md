@@ -248,6 +248,21 @@ The Rust decision remains gated and no Rust is built.
   pinned requirements, `make check` refuses without PySide6, `typecheck` and
   `audit` use `$(PYTHON)`, and CI gained a 3.15 leg. README trimmed from 1,997
   to 1,643 words with its cap lowered to 1,700.
+- **Still window after an output-loss resume (2026-12-07, seen once, not
+  reproduced):** the machine resumed and the compositor recreated its outputs;
+  Qt clients logged `There are no outputs - creating placeholder screen`. Some
+  minutes later the window showed a still picture — clicking anything inside it
+  was like clicking on an image — while the process stayed idle in its event
+  loop: no worker thread, no child process, 0 % CPU, mount healthy. The first
+  click that arrived afterwards was then handled normally, including its config
+  write and repaint. So the events never reached the window and no repopull code
+  ran or blocked. Ruled out at the time: a run-lock wait, a stuck `git` child, a
+  dead disk, and the failed fetch from the run before it. No fix attempted,
+  because it cannot be reproduced on demand. If it recurs, capture in this
+  order: hover a button (no hover highlight means the window stopped committing
+  frames), `py-spy dump --pid <python pid>` (an idle
+  `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
+  below it), and `journalctl --user -b | grep 'no outputs'`.
 - **Next:** nothing is in flight. 0.8.4 carries the library-memory fixes on
   top of the root readiness classification and startup quiet period in 0.8.3,
   the countdown anchor in 0.8.2, the mount guard and power-loss hardening in
