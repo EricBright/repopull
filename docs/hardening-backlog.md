@@ -292,7 +292,8 @@ The Rust decision remains gated and no Rust is built.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the current release is 0.8.5.
+  the tree is clean at tag `v0.8.5`, that release is Latest, and CI is green on
+  3.11, 3.13 and 3.15.
 
 ## Language decision: Python first; no Rust wrappers
 
