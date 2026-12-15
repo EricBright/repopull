@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.5 — 2026-12-15
+
+- Repository discovery now sorts labels case-insensitively, so names that start
+  with a capital letter no longer form a separate alphabetical run ahead of
+  names that start with a lowercase letter. The library, the CLI and the menus
+  share the same order, and names that differ only in case keep a stable
+  tie-break.
+
 ## 0.8.4 — 2026-11-20
 
 - The **Sync these** strip counts every repository whose saved result is behind,

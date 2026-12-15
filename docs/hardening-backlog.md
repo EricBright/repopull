@@ -38,8 +38,24 @@ Action 5 adds CI guardrails. `make test` runs under `-X dev -X faulthandler
 update and pin policy is in [packaging.md](packaging.md#updates-and-dependency-checks).
 The Rust decision remains gated and no Rust is built.
 
-## Current state and next session (2026-11-20)
+## Current state and next session (2026-12-15)
 
+- **Release 0.8.5:** tag `v0.8.5`,
+  <https://github.com/EricBright/repopull/releases/tag/v0.8.5>. Repository
+  labels are discovered in one case-insensitive alphabetical order, so names
+  starting with a capital letter no longer form a separate run ahead of names
+  starting with a lowercase letter; the library, the CLI and the menus share
+  the order. 459 tests, 1 expected failure, mypy strict clean, `make audit`
+  clean, README 1,643 words.
+- **AppImage 0.8.5:** `dist/repopull-0.8.5-x86_64.AppImage`, 46,242,296 bytes,
+  SHA-256 `90423bbe...4ed2414e`, with `repopull-0.8.5-x86_64.AppImage.zsync`
+  (158,355 bytes, `cf339413...b0111bd1`). `--cli version` reports 0.8.5,
+  `.upd_info` carries the `gh-releases-zsync` string, the `.zsync` SHA-1 matches
+  the image's (`8f63d3c0...6c013a`), `sha256sum -c SHA256SUMS.txt` passes, the
+  offscreen smoke test shows 2 rows on a two-repository fixture and the build's
+  own smoke ran on the configured watched root, and the extracted
+  `site-packages/repopull/discovery.py` contains the `casefold()` sort key, so
+  the image is not stale. It keeps the pinned 3.13 runtime.
 - **Release 0.8.4:** tag `v0.8.4`,
   <https://github.com/EricBright/repopull/releases/tag/v0.8.4>. The **Sync
   these** strip counts merged outcomes, so a single-repository sync no longer
@@ -263,20 +279,20 @@ The Rust decision remains gated and no Rust is built.
   frames), `py-spy dump --pid <python pid>` (an idle
   `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
   below it), and `journalctl --user -b | grep 'no outputs'`.
-- **Next:** nothing is in flight. 0.8.4 carries the library-memory fixes on
-  top of the root readiness classification and startup quiet period in 0.8.3,
-  the countdown anchor in 0.8.2, the mount guard and power-loss hardening in
-  0.8.1, and the `.upd_info` and `.zsync` that 0.8.0 introduced, so Gear Lever
-  and AppImageUpdate can update an installed copy. Known follow-ups: native zsh
-  completion, a `--hidden` start that waits for a late tray host, signature-key
-  setup before any self-replacement, re-finding a remounted disk by filesystem
-  UUID, and the accepted gaps in [limitations.md](limitations.md). CI runs three
-  interpreter legs; the release image stays on the pinned 3.13 runtime.
+- **Next:** nothing is in flight. 0.8.5 carries the case-insensitive discovery
+  order on top of the library-memory fixes in 0.8.4, the root readiness
+  classification and startup quiet period in 0.8.3, the countdown anchor in
+  0.8.2, the mount guard and power-loss hardening in 0.8.1, and the `.upd_info`
+  and `.zsync` that 0.8.0 introduced, so Gear Lever and AppImageUpdate can update
+  an installed copy. Known follow-ups: native zsh completion, a `--hidden` start
+  that waits for a late tray host, signature-key setup before any
+  self-replacement, re-finding a remounted disk by filesystem UUID, and the
+  accepted gaps in [limitations.md](limitations.md). CI runs three interpreter
+  legs; the release image stays on the pinned 3.13 runtime.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the tree is clean at tag `v0.8.4`, that release is Latest, and CI is green on
-  3.11, 3.13 and 3.15.
+  the current release is 0.8.5.
 
 ## Language decision: Python first; no Rust wrappers
 
