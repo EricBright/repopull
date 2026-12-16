@@ -39,9 +39,10 @@
   starts once at login and is not restarted if it later exits. Moving the
   AppImage is repaired on the next launch, but deleting it leaves an entry that
   fails until it is removed in the desktop's autostart panel.
-- Starting hidden (`--hidden`) needs a tray host. Without one repopull shows the
-  window instead, and a hidden window whose tray host appears later is not
-  resurrected in that session.
+- Starting hidden (`--hidden`) waits up to 10 seconds for a tray host. Without
+  one repopull shows the window instead. If the tray host appears later, Qt can
+  still add the icon while the process runs, but the window is not hidden again
+  and Settings may need reopening to enable tray-dependent controls.
 - After a power cut, git can leave `.git/*.lock` files or a half-applied
   fast-forward behind. repopull names the lock file in the error and never
   deletes it: removing another process's lock, or resetting a worktree, is how

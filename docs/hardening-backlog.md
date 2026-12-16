@@ -38,8 +38,16 @@ Action 5 adds CI guardrails. `make test` runs under `-X dev -X faulthandler
 update and pin policy is in [packaging.md](packaging.md#updates-and-dependency-checks).
 The Rust decision remains gated and no Rust is built.
 
-## Current state and next session (2026-12-15)
+## Current state and next session (2026-12-16)
 
+- **Unreleased GUI work (2026-12-16):** `main` adds the library wheel-scroll
+  policy and the late-tray hidden start, with no release or version bump. One
+  wheel notch moves one row with a short glide; a `--hidden` start waits up to
+  10 s for a tray host, creates its tray icon early so Qt can register it later,
+  and falls back to a visible window if needed. A second launch can show the
+  window sooner, and later tray discovery never hides it. 480 tests, 1 expected
+  failure, mypy strict clean, `make audit` clean. 0.8.5 remains the latest
+  published release and its image is unchanged.
 - **Release 0.8.5:** tag `v0.8.5`,
   <https://github.com/EricBright/repopull/releases/tag/v0.8.5>. Repository
   labels are discovered in one case-insensitive alphabetical order, so names
@@ -279,21 +287,21 @@ The Rust decision remains gated and no Rust is built.
   frames), `py-spy dump --pid <python pid>` (an idle
   `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
   below it), and `journalctl --user -b | grep 'no outputs'`.
-- **Next:** nothing is in flight. 0.8.5 carries the case-insensitive discovery
+- **Next:** 0.8.5 remains the latest published release; the unreleased GUI work
+  on `main` is recorded above. 0.8.5 carries the case-insensitive discovery
   order on top of the library-memory fixes in 0.8.4, the root readiness
   classification and startup quiet period in 0.8.3, the countdown anchor in
   0.8.2, the mount guard and power-loss hardening in 0.8.1, and the `.upd_info`
   and `.zsync` that 0.8.0 introduced, so Gear Lever and AppImageUpdate can update
-  an installed copy. Known follow-ups: native zsh completion, a `--hidden` start
-  that waits for a late tray host, signature-key setup before any
-  self-replacement, re-finding a remounted disk by filesystem UUID, and the
-  accepted gaps in [limitations.md](limitations.md). CI runs three interpreter
-  legs; the release image stays on the pinned 3.13 runtime.
+  an installed copy. Known follow-ups: native zsh completion, signature-key
+  setup before any self-replacement, re-finding a remounted disk by filesystem
+  UUID, and the accepted gaps in [limitations.md](limitations.md). CI runs
+  three interpreter legs; the release image stays on the pinned 3.13 runtime.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the tree is clean at tag `v0.8.5`, that release is Latest, and CI is green on
-  3.11, 3.13 and 3.15.
+  the tree is clean; 0.8.5 is still Latest and the unreleased GUI work is ahead
+  of that tag. The next release has not been cut.
 
 ## Language decision: Python first; no Rust wrappers
 

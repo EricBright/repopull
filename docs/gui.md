@@ -224,6 +224,8 @@ nowhere in `config.toml`: the entry is the
 state. **Launch at login** writes `repopull.desktop` to
 `$XDG_CONFIG_HOME/autostart` (usually `~/.config/autostart`) and removes it when
 switched off; **Open hidden in the tray** adds `--hidden` to its `Exec` line.
+That hidden launch waits up to ten seconds for a tray host before it falls back
+to showing the window.
 Because the file is the only record, disabling the entry in the desktop's own
 autostart panel shows up here as off, and repopull never resurrects it. The
 command written is the running AppImage (`$APPIMAGE`), the checkout launcher,
@@ -289,9 +291,10 @@ The GUI holds the same `logs/.lock` as the CLI, so two runs cannot overlap.
   login; if it exits later it stays down until you launch it again.
 - Nothing checks for a newer repopull on its own: the check runs when you ask
   for it, from the window or the tray.
-- `--hidden` falls back to showing the window when no tray icon is available,
-  because a windowless, tray-less process could not be reached at all. That
-  includes a session whose tray host starts after repopull does.
+- `--hidden` waits briefly (up to ten seconds) for a tray host, then falls back
+  to showing the window because a windowless, tray-less process could not be
+  reached at all. If the tray host appears later, its icon is still added but
+  the window is not hidden again.
 
 ## Window lifetime
 

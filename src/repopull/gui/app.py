@@ -144,8 +144,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"GUI smoke test: {window.visible_row_count()} rows visible")
             return 0
 
-        if not window.starts_hidden:
-            window.show()
+        window.present_at_startup()
         return int(app.exec())
     finally:
         instance.unlock()

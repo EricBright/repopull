@@ -2372,18 +2372,254 @@ if HAVE_PYSIDE:
                     )
                     window.close()
 
-        def test_hidden_start_needs_a_tray(self) -> None:
+        def test_hidden_start_waits_for_a_late_tray(self) -> None:
             with tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp)
                 window = MainWindow(
                     self._config(base, self._tree(base)), hidden=True
                 )
+                window._tray_available = False
 
-                self.assertFalse(window.starts_hidden)
+                window.present_at_startup()
 
-                window._tray_available = True
-                self.assertTrue(window.starts_hidden)
+                self.assertFalse(window.isVisible())
+                self.assertTrue(window.tray_wait_timer.isActive())
+                self.assertIsNotNone(window.tray)
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=True,
+                ):
+                    window._tray_wait_due()
+
+                self.assertFalse(window.isVisible())
+                self.assertTrue(window._tray_available)
+                self.assertFalse(window.tray_wait_timer.isActive())
+                self.assertTrue(window.settings_background.isEnabled())
                 window.close()
+
+        def test_hidden_start_shows_the_window_when_no_tray_arrives(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(
+                    self._config(base, self._tree(base)), hidden=True
+                )
+                window._tray_available = False
+                window.present_at_startup()
+                self.assertFalse(window.isVisible())
+                window._tray_wait_deadline = time.monotonic() - 1.0
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=False,
+                ):
+                    window._tray_wait_due()
+                self.app.processEvents()
+
+                self.assertTrue(window.isVisible())
+                self.assertFalse(window._tray_available)
+                self.assertFalse(window.tray_wait_timer.isActive())
+                window.close()
+
+        def test_hidden_start_with_a_tray_stays_hidden(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(
+                    self._config(base, self._tree(base)), hidden=True
+                )
+                window._tray_available = True
+
+                window.present_at_startup()
+
+                self.assertFalse(window.isVisible())
+                self.assertFalse(window.tray_wait_timer.isActive())
+                self.assertIsNotNone(window.tray)
+                window.request_quit()
+
+        def test_checking_an_available_tray_creates_the_icon(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(self._config(base, self._tree(base)))
+                window._tray_available = True
+                self.assertIsNone(window.tray)
+
+                self.assertTrue(window._check_tray_available())
+
+                self.assertIsNotNone(window.tray)
+                self.assertTrue(window.settings_background.isEnabled())
+                window.request_quit()
+
+        def test_a_late_tray_does_not_hide_a_window_shown_by_a_second_launch(
+            self,
+        ) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                config = self._config(base, self._tree(base))
+                window = MainWindow(config, hidden=True)
+                window._tray_available = False
+                window.present_at_startup()
+                window.start_instance_channel()
+
+                self.assertTrue(ask_to_show(config.log_dir))
+                for _ in range(100):
+                    self.app.processEvents()
+                    if window.isVisible():
+                        break
+                    QTest.qWait(10)
+                self.assertTrue(window.isVisible())
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=True,
+                ):
+                    window._tray_wait_due()
+
+                self.assertTrue(window.isVisible())
+                self.assertTrue(window._tray_available)
+                self.assertFalse(window.tray_wait_timer.isActive())
+                window.close()
+
+        def test_a_normal_start_shows_immediately_and_watches_for_a_tray(
+            self,
+        ) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(self._config(base, self._tree(base)))
+                window._tray_available = False
+
+                window.present_at_startup()
+                self.app.processEvents()
+
+                self.assertTrue(window.isVisible())
+                self.assertTrue(window.tray_wait_timer.isActive())
+                self.assertIsNotNone(window.tray)
+                window.close()
+
+        def test_late_tray_enables_settings_without_saving_config(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                config = dataclasses.replace(
+                    self._config(base, self._tree(base)),
+                    background_mode=True,
+                    config_path=base / "config.toml",
+                )
+                window = MainWindow(config)
+                window._tray_available = False
+                window._refresh_tray_controls()
+                self.assertFalse(window.settings_background.isEnabled())
+                self.assertFalse(window.settings_background.isChecked())
+                window.present_at_startup()
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=True,
+                ), patch(
+                    "repopull.gui.window.save_behavior_settings"
+                ) as save:
+                    window._tray_wait_due()
+
+                self.assertTrue(window.settings_background.isEnabled())
+                self.assertTrue(window.settings_background.isChecked())
+                save.assert_not_called()
+                window.close()
+
+        def test_opening_settings_adopts_a_tray_that_arrived_after_the_wait(
+            self,
+        ) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(self._config(base, self._tree(base)))
+                window._tray_available = False
+                window.present_at_startup()
+                window._tray_wait_deadline = time.monotonic() - 1.0
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=False,
+                ):
+                    window._tray_wait_due()
+                self.assertFalse(window.tray_wait_timer.isActive())
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=True,
+                ):
+                    window._show_settings()
+
+                self.assertTrue(window._tray_available)
+                self.assertTrue(window.settings_background.isEnabled())
+                self.assertIsNotNone(window.tray)
+                window.close()
+
+        def test_quit_stops_the_tray_wait(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(
+                    self._config(base, self._tree(base)), hidden=True
+                )
+                window._tray_available = False
+                window.present_at_startup()
+                self.assertTrue(window.tray_wait_timer.isActive())
+
+                window.request_quit()
+
+                self.assertFalse(window.tray_wait_timer.isActive())
+                self.assertIsNone(window._tray_wait_deadline)
+                self.assertFalse(window.isVisible())
+
+        def test_close_to_tray_needs_a_current_tray(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                config = Config(
+                    root=self._tree(base),
+                    log_dir=base / "logs",
+                    delay_between_repos_s=0,
+                    update_submodules=False,
+                    background_mode=True,
+                )
+                window = MainWindow(config)
+                window._tray_available = False
+                window._apply_background_mode()
+                window.show()
+                self.app.processEvents()
+
+                window.close()
+
+                self.assertTrue(window._quit_requested)
+                self.assertFalse(window.isVisible())
+
+        def test_close_to_tray_adopts_a_tray_that_appeared_later(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                config = Config(
+                    root=self._tree(base),
+                    log_dir=base / "logs",
+                    delay_between_repos_s=0,
+                    update_submodules=False,
+                    background_mode=True,
+                )
+                window = MainWindow(config)
+                window._tray_available = False
+                window._apply_background_mode()
+                window.show()
+                self.app.processEvents()
+
+                with patch(
+                    "repopull.gui.window.QSystemTrayIcon."
+                    "isSystemTrayAvailable",
+                    return_value=True,
+                ):
+                    window.close()
+
+                self.assertFalse(window._quit_requested)
+                self.assertFalse(window.isVisible())
+                window.request_quit()
 
         def test_a_second_launch_raises_the_window(self) -> None:
             with tempfile.TemporaryDirectory() as tmp:

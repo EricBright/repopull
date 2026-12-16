@@ -150,6 +150,22 @@ ROOT_WAIT_INTERVAL_S = 5.0
 ROOT_WAIT_WINDOW_S = 600.0
 """How long a missing watched root is waited for before giving up."""
 
+TRAY_WAIT_INTERVAL_S = 0.5
+"""How often a startup without a tray rechecks for a tray host."""
+
+TRAY_WAIT_WINDOW_S = 10.0
+"""How long a hidden start waits for a tray host before showing the window."""
+
+_TRAY_AVAILABLE_STATUS = (
+    "System tray is available. The tray icon is visible while repopull runs; "
+    "closing keeps it there only when this switch is on."
+)
+_TRAY_UNAVAILABLE_STATUS = (
+    "System tray is not available in this session; background mode is "
+    "disabled and closing quits."
+)
+_TRAY_UNAVAILABLE_TIP = "The system tray is not available in this session."
+
 
 def _boottime() -> float | None:
     """Seconds since boot including suspend, when the platform exposes it."""
@@ -294,6 +310,10 @@ class MainWindow(QMainWindow):
         self.tray: QSystemTrayIcon | None = None
         self.tray_menu: QMenu | None = None
         self._auto_pause_action: QAction | None = None
+        self._tray_wait_deadline: float | None = None
+        self.tray_wait_timer = QTimer(self)
+        self.tray_wait_timer.setInterval(int(TRAY_WAIT_INTERVAL_S * 1000))
+        self.tray_wait_timer.timeout.connect(self._tray_wait_due)
         self.auto_timer = QTimer(self)
         self.auto_timer.setSingleShot(True)
         self.auto_timer.timeout.connect(self._auto_refresh_due)
@@ -369,7 +389,6 @@ class MainWindow(QMainWindow):
         self._populate_settings()
         self._render_library()
         self._update_status_block()
-        self._apply_background_mode()
         self._schedule_auto_refresh()
         if self._ui_state is not None and self._ui_state.page == "settings":
             self._show_settings()
@@ -923,11 +942,6 @@ class MainWindow(QMainWindow):
         self.settings_background.setAccessibleName(
             "Keep running in the system tray"
         )
-        self.settings_background.setEnabled(self._tray_available)
-        if not self._tray_available:
-            self.settings_background.setToolTip(
-                "The system tray is not available in this session."
-            )
         card.add(
             SettingRow(
                 "Keep running in the system tray",
@@ -936,16 +950,11 @@ class MainWindow(QMainWindow):
             )
         )
 
-        self.settings_tray_status = QLabel(
-            "System tray is available. The tray icon is visible while repopull "
-            "runs; closing keeps it there only when this switch is on."
-            if self._tray_available
-            else "System tray is not available in this session; background mode "
-            "is disabled and closing quits."
-        )
+        self.settings_tray_status = QLabel("")
         self.settings_tray_status.setObjectName("SettingHint")
         self.settings_tray_status.setWordWrap(True)
         card.add_note(self.settings_tray_status)
+        self._refresh_tray_controls()
 
         self.settings_auto = Switch()
         self.settings_auto.setAccessibleName("Refresh status automatically")
@@ -1497,6 +1506,7 @@ class MainWindow(QMainWindow):
         self.settings_scroll.verticalScrollBar().setValue(0)
 
     def _show_settings(self) -> None:
+        self._check_tray_available()
         self.settings_button.setChecked(True)
         if not self._settings_dirty:
             self._populate_settings()
@@ -2083,9 +2093,7 @@ class MainWindow(QMainWindow):
         )
         self.settings_logs_label.setText(str(self.config.log_dir))
         self.settings_retention.setValue(self.config.log_retention_days)
-        self.settings_background.setChecked(
-            self.config.background_mode and self._tray_available
-        )
+        self._refresh_tray_controls()
         self.settings_startup_delay.setValue(self.config.startup_delay_s)
         auto_on = self.config.auto_refresh_s > 0
         self.settings_auto.setChecked(auto_on)
@@ -2804,7 +2812,13 @@ class MainWindow(QMainWindow):
             self._begin_quit()
             event.ignore()
             return
-        if self.config.background_mode and self.tray is not None:
+        if self.config.background_mode:
+            self._check_tray_available()
+        if (
+            self.config.background_mode
+            and self._tray_available
+            and self.tray is not None
+        ):
             event.ignore()
             self.hide()
             self.tray.show()
@@ -2820,6 +2834,7 @@ class MainWindow(QMainWindow):
         self._begin_quit()
 
     def _begin_quit(self) -> None:
+        self._stop_tray_wait()
         self.auto_timer.stop()
         self.suspend_timer.stop()
         self._resume_timer.stop()
@@ -2858,10 +2873,23 @@ class MainWindow(QMainWindow):
         if self._quit_requested:
             self._quit_application()
 
-    @property
-    def starts_hidden(self) -> bool:
-        """`--hidden` only hides when a tray icon can bring the window back."""
-        return self._hidden_requested and self._tray_available
+    def present_at_startup(self) -> None:
+        """Show the window unless a tray can bring it back.
+
+        The tray object is created even before Qt reports a tray host, so a
+        host that arrives later can register the existing icon. A hidden start
+        gives that host a bounded grace period before falling back to a visible
+        window.
+        """
+        if self._quit_requested:
+            return
+        self._check_tray_available()
+        if not self._hidden_requested:
+            self.show()
+        self._apply_background_mode()
+        if not self._tray_available:
+            self._tray_wait_deadline = time.monotonic() + TRAY_WAIT_WINDOW_S
+            self.tray_wait_timer.start()
 
     def start_instance_channel(self) -> None:
         """Answer a second launch by showing this window instead of a dialog."""
@@ -2872,16 +2900,13 @@ class MainWindow(QMainWindow):
         self._channel = channel
 
     def _apply_background_mode(self) -> None:
-        if not self._tray_available:
-            if self.tray is not None:
-                self.tray.hide()
-            return
+        """Keep the tray icon present; Qt registers it when a host appears."""
         self._ensure_tray()
         if self.tray is not None:
             self.tray.show()
 
     def _ensure_tray(self) -> None:
-        if self.tray is not None or not self._tray_available:
+        if self.tray is not None:
             return
         icon = QIcon()
         for size in (16, 22, 24, 32):
@@ -2918,6 +2943,50 @@ class MainWindow(QMainWindow):
         self.tray = tray
         self.tray_menu = menu
         self._update_tray_tooltip()
+
+    def _stop_tray_wait(self) -> None:
+        self.tray_wait_timer.stop()
+        self._tray_wait_deadline = None
+
+    def _check_tray_available(self) -> bool:
+        """Adopt a tray that appeared after startup; never changes visibility."""
+        if not self._tray_available:
+            if not QSystemTrayIcon.isSystemTrayAvailable():
+                return False
+            self._tray_available = True
+            self._stop_tray_wait()
+        self._apply_background_mode()
+        self._refresh_tray_controls()
+        return True
+
+    def _tray_wait_due(self) -> None:
+        if self._quit_requested:
+            self._stop_tray_wait()
+            return
+        if self._check_tray_available():
+            return
+        deadline = self._tray_wait_deadline
+        if deadline is None or time.monotonic() < deadline:
+            return
+        self._stop_tray_wait()
+        if not self.isVisible():
+            self.show()
+
+    def _refresh_tray_controls(self) -> None:
+        self.settings_background.setEnabled(self._tray_available)
+        self.settings_background.setToolTip(
+            "" if self._tray_available else _TRAY_UNAVAILABLE_TIP
+        )
+        self.settings_tray_status.setText(
+            _TRAY_AVAILABLE_STATUS
+            if self._tray_available
+            else _TRAY_UNAVAILABLE_STATUS
+        )
+        blocker = QSignalBlocker(self.settings_background)
+        self.settings_background.setChecked(
+            self.config.background_mode and self._tray_available
+        )
+        del blocker
 
     def _show_from_tray(self) -> None:
         self.showNormal()

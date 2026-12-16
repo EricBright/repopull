@@ -990,4 +990,33 @@ cost is a little custom Qt event handling, covered by offscreen tests for
 touchpad precedence, fractional accumulation, retargeting, clamping, and
 cancellation.
 
+## 51. A late tray host gets a bounded wait, and the tray icon is created early
+
+**Context:** A login can start `--hidden` before the desktop tray host exists.
+The window sampled `QSystemTrayIcon.isSystemTrayAvailable()` once, so it fell
+back to showing the window and never created a tray icon in that session. Qt's
+Linux tray is a StatusNotifierItem on Wayland, and a visible
+`QSystemTrayIcon` registers itself when the tray becomes available later. The
+availability call is a tray-level signal, not proof that the panel has already
+drawn the icon.
+
+**Decision:** The window creates and shows its tray icon at startup even when
+no tray is available yet, leaving later registration to Qt. A `--hidden` start
+stays hidden while a timed watch checks availability every 0.5 s for up to
+10 s. If a tray appears, the icon stays and the window remains hidden; at the
+deadline the window is shown if it is still hidden. A second launch can show
+the window sooner, and no later tray event hides it. Close-to-tray requires
+both the background setting and current tray availability, not merely a tray
+object. Opening Settings and closing a background-mode window recheck
+availability, which enables the controls without polling indefinitely. Quit
+stops the watch, and the watch callback does nothing after a quit is requested.
+
+**Consequences:** A tray host that starts a few seconds late can still produce
+a hidden autostart, while a session with no tray still gets a reachable window.
+The same icon can be registered by Qt if the tray appears after the deadline,
+but the window is not hidden again and Settings may need reopening to enable
+its tray controls. The implementation uses only Qt's public tray API and adds
+no packaging-specific path or preference; a future Flatpak would need its own
+D-Bus and filesystem permissions to reach the same path.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).
