@@ -1047,4 +1047,37 @@ not a data-safety gap: the UUID guard at the configured path still refuses a
 different filesystem. Revisit this only if remounts at a new path become a real
 operational problem, or as a separately scoped explicit re-link feature.
 
+## 53. Display names are local presentation data
+
+**Context:** Repository labels are relative paths, and some are hard to
+recognize weeks later. A display name is useful, but the canonical label is
+also the key for report rows, saved results, per-repository holds, detail-page
+state, CLI selectors and menu choices. Letting a display name replace that
+label would make identity ambiguous. A separate tool that captures a name only
+when a repository is added, and hides it in an opaque data file, is also a
+poor fit: users need to correct typos and change a name later.
+
+**Decision:** Add a GUI-only alias store in `aliases.json` next to
+`config.toml`, mapping normalized absolute repository paths to display names.
+The row view carries the canonical label and a separate display label; clicks,
+holds, reports, logs, the CLI and searches for operations keep using the
+canonical label. The detail page can set or clear the display name, search
+matches either name, and the real label/path stays visible in the detail view
+and tooltip. Ordering stays canonical.
+
+Aliases are local data keyed by path. Stale entries are retained, not pruned
+when a repository is missing, so an unmounted disk or temporarily ignored
+folder does not lose them. A moved or renamed repository does not carry its
+alias; a different repository later placed at the same path can inherit the
+old display name until it is changed or cleared. The Storage section shows the
+aliases file location and offers an explicit **Remove unused aliases** action;
+there is no automatic cleanup. Missing, malformed, or unwritable files disable
+alias editing without blocking discovery, reports, holds or sync.
+
+**Consequences:** A display name never changes what repopull operates on and
+cannot enter a report or CLI selector. The display preference costs one small
+local file and two small UI actions, with no git change, background job, or
+per-repository metadata scan. Stale entries can remain; they are ignored unless
+their exact path is currently discovered, and cleanup is explicit.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).

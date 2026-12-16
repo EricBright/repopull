@@ -33,6 +33,10 @@ intentionally empty root requires removing the state file explicitly. The
 configured path is authoritative: a disk mounted at a different path is not
 followed automatically by UUID.
 
+Display names for the GUI are separate from `config.toml`. They live in
+`aliases.json` beside it and are keyed by absolute repository path; the CLI
+never reads or changes them.
+
 A state file written by 0.4.14 or earlier has no UUID, so its first device
 change may still be refused. Repair it with **Repair saved root state** in the
 GUI, or preview and accept it from the CLI:

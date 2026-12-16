@@ -9,6 +9,7 @@ between discovery, git access, decision-making, and presentation.
 |---|---|
 | `models.py` | Frozen dataclasses: `RepoRef`, `RepoState`, `Row`, `Report`, `Outcome`. |
 | `config.py` | TOML loading, validation, defaults, path resolution, and per-repository bulk-action holds. |
+| `aliases.py` | Local display names keyed by absolute repository path; validation, atomic writes and explicit stale-entry cleanup. |
 | `discovery.py` | Finds `.git` directories at depth 1–2, applies ignore globs, skips clone work-in-progress, and sweeps temp folders an interrupted clone left behind. |
 | `git.py` | Typed wrappers around the git CLI; the only place that spawns processes. Captures output whole, or streams stderr to a callback when a command reports progress. |
 | `clone.py` | Validates a clone address and folder name, clones into a temporary folder, reports git's phase progress, then renames it into place. |
@@ -146,6 +147,8 @@ writing a separate JSON file.
   and the pure automatic-refresh decision table.
 - `tests/test_mounts.py`, `tests/test_rootstate.py`, `tests/test_uistate.py` —
   mount probing, root identity, and remembered GUI state.
+- `tests/test_aliases.py` — local display-name validation, persistence,
+  malformed-file handling and explicit stale-entry removal.
 - `tests/test_updates.py` — version ordering including release candidates, the
   release JSON shape, and every failure path, with an injected fetcher.
 - `tests/test_autostart.py` — Desktop Entry quoting round-trips, `Hidden`/

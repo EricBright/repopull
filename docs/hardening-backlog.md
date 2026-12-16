@@ -40,6 +40,25 @@ The Rust decision remains gated and no Rust is built.
 
 ## Current state and next session (2026-12-16)
 
+- **Release 0.8.7:** tag `v0.8.7`,
+  <https://github.com/EricBright/repopull/releases/tag/v0.8.7>. Repositories
+  can have local display names in the library, editable from the detail page,
+  searchable alongside real labels, and stored in `aliases.json` keyed by
+  absolute path. Canonical labels remain the identity for holds, reports, logs,
+  CLI and saved state; stale name entries are retained and removed only by an
+  explicit Settings action. 494 tests, 1 expected failure, mypy strict clean,
+  `make audit` clean, README 1,663 words. Decision 53 records the design.
+- **AppImage 0.8.7:** `dist/repopull-0.8.7-x86_64.AppImage`, 46,262,776 bytes,
+  SHA-256 `380a8fbe...0b356b07`, with `repopull-0.8.7-x86_64.AppImage.zsync`
+  (158,425 bytes, `148cf4f6...090e92fd`). `--cli version` reports 0.8.7,
+  `.upd_info` carries the `gh-releases-zsync` string, the `.zsync` SHA-1 matches
+  the image's (`c9b86e47...ed7ebdfe`), `sha256sum -c SHA256SUMS.txt` passes, the
+  offscreen smoke test shows 2 rows on a two-repository fixture and the build's
+  own smoke showed 61 rows on the configured watched root. The extracted
+  `site-packages/repopull/aliases.py` contains `AliasStore`, the extracted GUI
+  contains `display_label` and the Storage cleanup action, and a bundled-runtime
+  alias check rendered `Budget tools` over the canonical `alpha` row, so the
+  image is not stale. It keeps the pinned 3.13 runtime.
 - **Release 0.8.6:** tag `v0.8.6`,
   <https://github.com/EricBright/repopull/releases/tag/v0.8.6>. The library
   wheel scrolls one row per notch with a short glide; a hidden start waits up to
@@ -48,9 +67,7 @@ The Rust decision remains gated and no Rust is built.
   the window sooner, and later tray discovery never hides it. The watched path
   stays authoritative when a disk remounts at a different path; automatic UUID
   re-linking is deliberately deferred (decision 52). 480 tests, 1 expected
-  failure, mypy strict clean, `make audit` clean, README 1,652 words. The
-  GitHub release is marked Latest, and CI is green on 3.11, 3.13 and 3.15 for
-  the release commit.
+  failure, mypy strict clean, `make audit` clean, README 1,652 words.
 - **AppImage 0.8.6:** `dist/repopull-0.8.6-x86_64.AppImage`, 46,250,488 bytes,
   SHA-256 `432eb4fd...41359256`, with `repopull-0.8.6-x86_64.AppImage.zsync`
   (158,383 bytes, `775b33e7...20200556`). `--cli version` reports 0.8.6,
@@ -299,7 +316,7 @@ The Rust decision remains gated and no Rust is built.
   frames), `py-spy dump --pid <python pid>` (an idle
   `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
   below it), and `journalctl --user -b | grep 'no outputs'`.
-- **Next:** 0.8.6 is the latest published release. Known follow-ups: native zsh
+- **Next:** 0.8.7 is the current release. Known follow-ups: native zsh
   completion, signature-key setup before any self-replacement, and the accepted
   gaps in [limitations.md](limitations.md). Automatic re-linking of a watched
   disk that mounts at a different path is deliberately deferred (decision 52).
@@ -308,9 +325,8 @@ The Rust decision remains gated and no Rust is built.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the tree is clean; tag `v0.8.6` is the release snapshot, with this handoff
-  commit after it. That release is Latest, and CI is green on 3.11, 3.13 and
-  3.15.
+  the tree is clean; tag `v0.8.7` is the release snapshot, with this handoff
+  commit after it. That release is current.
 
 ## Language decision: Python first; no Rust wrappers
 

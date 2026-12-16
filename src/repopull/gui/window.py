@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidgetItem,
@@ -60,6 +61,7 @@ from PySide6.QtWidgets import (
 )
 
 from repopull import __version__, autostart, git
+from repopull.aliases import AliasError, AliasStore, aliases_path
 from repopull.clone import CloneResult
 from repopull.config import (
     STARTUP_DELAY_MAX_S,
@@ -264,6 +266,13 @@ class MainWindow(QMainWindow):
     ) -> None:
         super().__init__()
         self.config = config
+        self.alias_store = AliasStore(aliases_path(config.config_path))
+        self.alias_store.load()
+        if self.alias_store.problem is not None:
+            print(
+                f"repopull-gui: {self.alias_store.problem}",
+                file=sys.stderr,
+            )
         self._discover_async = discover_async
         self._hidden_requested = hidden
         self._channel: Channel | None = None
@@ -641,6 +650,7 @@ class MainWindow(QMainWindow):
 
         self.detail_title = QLabel("")
         self.detail_title.setObjectName("PageTitle")
+        self.detail_title.setTextFormat(Qt.TextFormat.PlainText)
         header.addWidget(self.detail_title)
         header.addStretch(1)
 
@@ -649,6 +659,15 @@ class MainWindow(QMainWindow):
         self.detail_lfs_help.clicked.connect(self._lfs_help_current)
         self.detail_lfs_help.hide()
         header.addWidget(self.detail_lfs_help)
+
+        self.detail_alias = QPushButton("Display name…")
+        self.detail_alias.setObjectName("Ghost")
+        self.detail_alias.setToolTip(
+            "Change the name shown in the library; the repository itself is "
+            "not renamed."
+        )
+        self.detail_alias.clicked.connect(self._edit_alias)
+        header.addWidget(self.detail_alias)
 
         self.detail_sync = QPushButton("Sync this repo")
         self.detail_sync.clicked.connect(self._sync_current)
@@ -1436,6 +1455,55 @@ class MainWindow(QMainWindow):
             self._on_settings_edited
         )
 
+        aliases_card = SettingsCard("Aliases")
+
+        self.settings_aliases_label = QLabel("-")
+        self.settings_aliases_label.setObjectName("SettingValue")
+        self.settings_aliases_label.setAccessibleName("Aliases file path")
+        self.settings_aliases_label.setWordWrap(True)
+        self.settings_aliases_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        aliases_card.add(
+            SettingRow(
+                "Aliases file",
+                "Local display names for repositories; the repositories "
+                "themselves are not renamed.",
+                self.settings_aliases_label,
+                below=True,
+            )
+        )
+
+        cleanup_row = QWidget()
+        cleanup_layout = QHBoxLayout(cleanup_row)
+        cleanup_layout.setContentsMargins(0, 0, 0, 0)
+        cleanup_layout.setSpacing(8)
+        self.settings_alias_unused = QLabel("-")
+        self.settings_alias_unused.setObjectName("SettingHint")
+        self.settings_alias_unused.setWordWrap(True)
+        cleanup_layout.addWidget(self.settings_alias_unused, 1)
+        self.settings_alias_cleanup = QPushButton("Remove unused…")
+        self.settings_alias_cleanup.setObjectName("Ghost")
+        self.settings_alias_cleanup.setAccessibleName("Remove unused aliases")
+        self.settings_alias_cleanup.setToolTip(
+            "Remove display names for repositories not currently in the "
+            "library. No repository is deleted."
+        )
+        self.settings_alias_cleanup.clicked.connect(
+            self._remove_unused_aliases
+        )
+        cleanup_layout.addWidget(self.settings_alias_cleanup)
+        aliases_card.add(
+            SettingRow(
+                "Remove unused aliases",
+                "Only the display-name entries are removed; no repository is "
+                "deleted.",
+                cleanup_row,
+                below=True,
+            )
+        )
+        column.addWidget(aliases_card)
+
     def _build_statusbar(self) -> None:
         bar = self.statusBar()
         bar.setSizeGripEnabled(False)
@@ -1507,6 +1575,7 @@ class MainWindow(QMainWindow):
 
     def _show_settings(self) -> None:
         self._check_tray_available()
+        self._refresh_alias_controls()
         self.settings_button.setChecked(True)
         if not self._settings_dirty:
             self._populate_settings()
@@ -1743,6 +1812,7 @@ class MainWindow(QMainWindow):
             self._arm_root_wait()
         else:
             self._stop_root_wait()
+        self._refresh_alias_controls()
 
     def _arm_root_wait(self) -> None:
         """Probe an unusable root instead of leaving the window dead for hours.
@@ -1896,6 +1966,23 @@ class MainWindow(QMainWindow):
     def _report_rows(self) -> dict[str, Row]:
         return self.rows_by_label
 
+    def _ref_for_label(self, label: str) -> RepoRef | None:
+        return next(
+            (item for item in self.refs if item.label == label), None
+        )
+
+    def _alias_for_label(self, label: str) -> str:
+        ref = self._ref_for_label(label)
+        return self.alias_store.get(ref.path) if ref is not None else ""
+
+    def _matches_search(self, label: str, alias: str) -> bool:
+        if not self.search:
+            return True
+        query = self.search.casefold()
+        return query in label.casefold() or (
+            bool(alias) and query in alias.casefold()
+        )
+
     def _visible_rows(self) -> list[RowView]:
         report_rows = self._report_rows()
         visible: list[RowView] = []
@@ -1903,6 +1990,7 @@ class MainWindow(QMainWindow):
             row = report_rows.get(ref.label)
             no_checks = self.config.skips_refresh(ref.label)
             no_sync = self.config.skips_sync(ref.label)
+            alias = self.alias_store.get(ref.path)
             if no_checks and self.filter != "all":
                 # A stale report row must not appear under Behind/Errors.
                 continue
@@ -1918,15 +2006,18 @@ class MainWindow(QMainWindow):
                 row is None or row.outcome is not Outcome.ERROR
             ):
                 continue
-            if self.search and self.search.casefold() not in ref.label.casefold():
+            if not self._matches_search(ref.label, alias):
                 continue
-            visible.append(
+            view = (
                 row_view(row, no_checks=no_checks, no_sync=no_sync)
                 if row is not None
                 else unchecked_view(
                     ref.label, no_checks=no_checks, no_sync=no_sync
                 )
             )
+            if alias:
+                view = dataclasses.replace(view, display_label=alias)
+            visible.append(view)
         return visible
 
     def visible_row_count(self) -> int:
@@ -1989,6 +2080,7 @@ class MainWindow(QMainWindow):
         else:
             bar.setValue(0)
         self.list.stop_glide()
+        self._refresh_alias_controls()
 
     def _update_nav_counts(self) -> None:
         report_rows = self._report_rows()
@@ -2092,6 +2184,7 @@ class MainWindow(QMainWindow):
             str(self.config.config_path or "(built-in defaults)")
         )
         self.settings_logs_label.setText(str(self.config.log_dir))
+        self._refresh_alias_controls()
         self.settings_retention.setValue(self.config.log_retention_days)
         self._refresh_tray_controls()
         self.settings_startup_delay.setValue(self.config.startup_delay_s)
@@ -2112,6 +2205,89 @@ class MainWindow(QMainWindow):
         self._update_auto_controls()
         self.check_result.setText("")
         self._set_settings_dirty(False)
+
+    def _refresh_alias_controls(self) -> None:
+        if not hasattr(self, "settings_alias_unused"):
+            return
+        self.settings_aliases_label.setText(
+            str(self.alias_store.path)
+            if self.alias_store.path is not None
+            else "(no config file)"
+        )
+        if self.alias_store.problem is not None:
+            self.settings_alias_unused.setText(
+                f"Aliases are unavailable: {self.alias_store.problem}"
+            )
+            self.settings_alias_cleanup.setEnabled(False)
+            return
+        if self.alias_store.path is None:
+            self.settings_alias_unused.setText(
+                "No config file location is available for aliases."
+            )
+            self.settings_alias_cleanup.setEnabled(False)
+            return
+        if self.config.root is None:
+            self.settings_alias_unused.setText(
+                "No watched folder is configured."
+            )
+            self.settings_alias_cleanup.setEnabled(False)
+            return
+        if self._scanning or self._root_unavailable():
+            self.settings_alias_unused.setText(
+                "Cleanup is disabled while the watched folder is unavailable "
+                "or scanning."
+            )
+            self.settings_alias_cleanup.setEnabled(False)
+            return
+        unused = self.alias_store.unused(ref.path for ref in self.refs)
+        count = len(unused)
+        noun = "alias" if count == 1 else "aliases"
+        self.settings_alias_unused.setText(
+            f"{count} unused {noun}." if count else "No unused aliases."
+        )
+        self.settings_alias_cleanup.setEnabled(count > 0)
+
+    def _remove_unused_aliases(self) -> None:
+        if not self.alias_store.available:
+            self._refresh_alias_controls()
+            return
+        if (
+            self.config.root is None
+            or self._scanning
+            or self._root_unavailable()
+        ):
+            self._refresh_alias_controls()
+            return
+        unused = self.alias_store.unused(ref.path for ref in self.refs)
+        count = len(unused)
+        if count == 0:
+            self._refresh_alias_controls()
+            return
+        noun = "alias" if count == 1 else "aliases"
+        answer = QMessageBox.question(
+            self,
+            "Remove unused aliases",
+            f"Remove {count} unused {noun}?\n\n"
+            "Repositories outside the current depth, ignored, or in another "
+            "watched folder are included. This does not delete any repository.",
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            removed = self.alias_store.remove_unused(
+                ref.path for ref in self.refs
+            )
+        except AliasError as exc:
+            QMessageBox.warning(self, "repopull", str(exc))
+            return
+        self._refresh_alias_controls()
+        self._render_library()
+        if removed:
+            noun = "alias" if removed == 1 else "aliases"
+            self._flash(f"Removed {removed} unused {noun}.")
 
     def _apply_lfs_status(self, status: LfsStatus) -> None:
         if not status.installed:
@@ -2191,8 +2367,7 @@ class MainWindow(QMainWindow):
         row = self._report_rows().get(label)
 
         self.current_label = label
-        self.detail_title.setText(label)
-        self.detail_sub.setText(str(ref.path))
+        self._set_detail_title(ref)
         self._populate_detail_holds(label)
         self.detail_fields["path"].setText(str(ref.path))
         self.detail_fields["branch"].setText(state.branch or "detached")
@@ -2224,6 +2399,62 @@ class MainWindow(QMainWindow):
             )
         self.stack.setCurrentWidget(self.detail_page)
         self._save_ui_state()
+
+    def _set_detail_title(self, ref: RepoRef) -> None:
+        alias = self.alias_store.get(ref.path)
+        self.detail_title.setText(alias or ref.label)
+        self.detail_sub.setText(
+            f"{ref.label} · {ref.path}" if alias else str(ref.path)
+        )
+        self.detail_alias.setEnabled(self.alias_store.available)
+        if self.alias_store.problem is not None:
+            self.detail_alias.setToolTip(self.alias_store.problem)
+        elif not self.alias_store.available:
+            self.detail_alias.setToolTip(
+                "No config file location is available for aliases."
+            )
+        else:
+            self.detail_alias.setToolTip(
+                "Change the name shown in the library; the repository itself "
+                "is not renamed."
+            )
+
+    def _edit_alias(self) -> None:
+        ref = self._current_ref()
+        if ref is None:
+            return
+        if not self.alias_store.available:
+            QMessageBox.warning(
+                self,
+                "repopull",
+                self.alias_store.problem
+                or "No config file location is available for aliases.",
+            )
+            return
+        current = self.alias_store.get(ref.path)
+        text, accepted = QInputDialog.getText(
+            self,
+            "Display name",
+            "Name shown in the library (leave empty to clear):",
+            QLineEdit.EchoMode.Normal,
+            current,
+        )
+        if not accepted:
+            return
+        try:
+            changed = self.alias_store.set(ref.path, text)
+        except AliasError as exc:
+            QMessageBox.warning(self, "repopull", str(exc))
+            return
+        if not changed:
+            return
+        self._set_detail_title(ref)
+        self._render_library()
+        self._refresh_alias_controls()
+        if self.alias_store.get(ref.path):
+            self._flash(f"Display name set for {ref.label}.")
+        else:
+            self._flash(f"Display name cleared for {ref.label}.")
 
     def _lfs_help_current(self) -> None:
         ref = self._current_ref()
@@ -3306,7 +3537,7 @@ class MainWindow(QMainWindow):
 
     def _matches(self, label: str, outcome: Outcome | None) -> bool:
         """Whether a row belongs in the current filter and search."""
-        if self.search and self.search.casefold() not in label.casefold():
+        if not self._matches_search(label, self._alias_for_label(label)):
             return False
         if self.filter == "all":
             return True
@@ -3326,7 +3557,11 @@ class MainWindow(QMainWindow):
         self.rows_by_label[row.label] = row
         widget = self.row_widgets.get(row.label)
         if widget is not None:
-            widget.apply(row_view(row))
+            view = row_view(row)
+            alias = self._alias_for_label(row.label)
+            if alias:
+                view = dataclasses.replace(view, display_label=alias)
+            widget.apply(view)
 
         was_visible = self._matches(
             row.label, previous.outcome if previous is not None else None

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.7 — 2026-12-16
+
+- The library can show a local display name for a repository. Set or clear it
+  with **Display name…** on the detail page; search matches either the display
+  name or the real label. The canonical label remains the identity for holds,
+  reports, logs, CLI selectors and saved state, and the real label/path stays
+  visible in the detail view and tooltip.
+- Display names live in `aliases.json` beside `config.toml`, keyed by absolute
+  repository path. They do not follow a moved or renamed repository. Stale
+  entries are retained until removed with **Settings → Storage → Remove unused
+  aliases**; cleanup is explicit and never deletes a repository.
+
 ## 0.8.6 — 2026-12-16
 
 - The library now moves one row per mouse-wheel notch with a short ease-out

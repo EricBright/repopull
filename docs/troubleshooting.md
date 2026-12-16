@@ -65,4 +65,11 @@ If the current filesystem UUID differs, stop: the wrong disk may be mounted.
 Deleting `logs/root-state.json` also accepts the current disk, but skips the
 comparison.
 
+**"Aliases are unavailable: … is malformed" or the Display name button is disabled.**
+The alias file is next to `config.toml`; its path is shown in
+**Settings → Storage → Aliases**. A malformed or unreadable file is left alone
+so a typo cannot erase the alias data. Repair or remove that file, then restart
+repopull. Repository discovery, holds, reports and sync continue without
+aliases.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).

@@ -96,6 +96,17 @@ if HAVE_PYSIDE:
                 (root / f"repo-{index:02d}" / ".git").mkdir(parents=True)
             return root
 
+        def _alias_config(self, base: Path, root: Path) -> Config:
+            return dataclasses.replace(
+                self._config(base, root), config_path=base / "config.toml"
+            )
+
+        def _write_aliases(self, base: Path, aliases: dict[str, str]) -> None:
+            (base / "aliases.json").write_text(
+                json.dumps({"version": 1, "aliases": aliases}),
+                encoding="utf-8",
+            )
+
         def test_unconfigured_root_shows_setup_message(self) -> None:
             with tempfile.TemporaryDirectory() as tmp:
                 base = Path(tmp)
@@ -1155,6 +1166,214 @@ if HAVE_PYSIDE:
                     for item in window.row_widgets.values()
                 }
                 self.assertEqual(widths, {132})
+                window.close()
+
+        def test_alias_is_display_only_and_searchable(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                self._write_aliases(
+                    base,
+                    {
+                        str((root / "alpha").resolve()): "Budget tools",
+                        str((root / "gamma").resolve()): "AAA",
+                    },
+                )
+                window = MainWindow(self._alias_config(base, root))
+
+                views = {view.label: view for view in window._visible_rows()}
+                self.assertEqual(views["alpha"].label, "alpha")
+                self.assertEqual(
+                    views["alpha"].display_label, "Budget tools"
+                )
+                self.assertEqual(
+                    [view.label for view in window._visible_rows()],
+                    ["alpha", "beta", "gamma"],
+                )
+                widget = window.row_widgets["alpha"]
+                self.assertEqual(widget.name_label.text(), "Budget tools")
+                self.assertEqual(widget.view.label, "alpha")
+                self.assertIn("Repository: alpha", widget.toolTip())
+
+                window._on_search("budget")
+                self.assertEqual(
+                    [view.label for view in window._visible_rows()],
+                    ["alpha"],
+                )
+                window._on_search("beta")
+                self.assertEqual(
+                    [view.label for view in window._visible_rows()],
+                    ["beta"],
+                )
+                window._on_search("")
+                window._on_row(
+                    Row("alpha", "main", Outcome.UP_TO_DATE, 0, "")
+                )
+                self.assertEqual(
+                    window.row_widgets["alpha"].name_label.text(),
+                    "Budget tools",
+                )
+                window.close()
+
+        def test_alias_can_be_set_and_cleared_from_detail(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                window = MainWindow(self._alias_config(base, root))
+                window._open_detail("alpha")
+
+                with patch(
+                    "repopull.gui.window.QInputDialog.getText",
+                    return_value=("Budget tools", True),
+                ):
+                    window._edit_alias()
+
+                self.assertEqual(window.current_label, "alpha")
+                self.assertEqual(window.detail_title.text(), "Budget tools")
+                self.assertIn("alpha", window.detail_sub.text())
+                self.assertEqual(
+                    window.row_widgets["alpha"].name_label.text(),
+                    "Budget tools",
+                )
+                data = json.loads(
+                    (base / "aliases.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(
+                    data["aliases"][str((root / "alpha").resolve())],
+                    "Budget tools",
+                )
+
+                with patch(
+                    "repopull.gui.window.QInputDialog.getText",
+                    return_value=("", True),
+                ):
+                    window._edit_alias()
+
+                self.assertEqual(window.detail_title.text(), "alpha")
+                self.assertEqual(
+                    window.row_widgets["alpha"].name_label.text(), "alpha"
+                )
+                data = json.loads(
+                    (base / "aliases.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(data["aliases"], {})
+                window.close()
+
+        def test_alias_survives_removal_and_same_path_return(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                alpha_path = (root / "alpha").resolve()
+                self._write_aliases(
+                    base, {str(alpha_path): "Budget tools"}
+                )
+                first = MainWindow(self._alias_config(base, root))
+                self.assertEqual(
+                    first.row_widgets["alpha"].name_label.text(),
+                    "Budget tools",
+                )
+                first.close()
+
+                shutil.rmtree(root / "alpha")
+                removed = MainWindow(self._alias_config(base, root))
+                self.assertNotIn("alpha", removed.row_widgets)
+                self.assertEqual(
+                    removed.alias_store.get(alpha_path), "Budget tools"
+                )
+                removed.close()
+
+                (root / "alpha" / ".git").mkdir(parents=True)
+                restored = MainWindow(self._alias_config(base, root))
+                self.assertEqual(
+                    restored.row_widgets["alpha"].name_label.text(),
+                    "Budget tools",
+                )
+                restored.close()
+
+        def test_storage_shows_alias_file_and_removes_only_unused(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                alpha = str((root / "alpha").resolve())
+                stale = str((base / "old-root" / "gone").resolve())
+                self._write_aliases(base, {alpha: "Alpha", stale: "Old"})
+                window = MainWindow(self._alias_config(base, root))
+                window._show_settings()
+
+                self.assertEqual(
+                    window.settings_aliases_label.text(),
+                    str(base / "aliases.json"),
+                )
+                self.assertEqual(
+                    window.settings_alias_unused.text(), "1 unused alias."
+                )
+                self.assertTrue(window.settings_alias_cleanup.isEnabled())
+
+                with patch(
+                    "repopull.gui.window.QMessageBox.question",
+                    return_value=QMessageBox.StandardButton.Yes,
+                ):
+                    window._remove_unused_aliases()
+
+                data = json.loads(
+                    (base / "aliases.json").read_text(encoding="utf-8")
+                )
+                self.assertEqual(data["aliases"], {alpha: "Alpha"})
+                self.assertEqual(
+                    window.settings_alias_unused.text(), "No unused aliases."
+                )
+                self.assertFalse(window.settings_alias_cleanup.isEnabled())
+                self.assertTrue((root / "alpha" / ".git").is_dir())
+                window.close()
+
+        def test_alias_cleanup_is_disabled_while_scanning_or_missing(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                self._write_aliases(
+                    base, {str((root / "alpha").resolve()): "Alpha"}
+                )
+                window = MainWindow(self._alias_config(base, root))
+                window._scanning = True
+                window._refresh_alias_controls()
+
+                self.assertFalse(window.settings_alias_cleanup.isEnabled())
+                self.assertIn(
+                    "unavailable or scanning",
+                    window.settings_alias_unused.text(),
+                )
+
+                window._scanning = False
+                window.config = dataclasses.replace(
+                    window.config, root=base / "missing"
+                )
+                window._refresh_alias_controls()
+
+                self.assertFalse(window.settings_alias_cleanup.isEnabled())
+                self.assertIn(
+                    "unavailable or scanning",
+                    window.settings_alias_unused.text(),
+                )
+                window.close()
+
+        def test_malformed_alias_file_disables_editing(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = self._tree(base)
+                path = base / "aliases.json"
+                path.write_text("{not json", encoding="utf-8")
+                window = MainWindow(self._alias_config(base, root))
+
+                self.assertFalse(window.alias_store.available)
+                window._open_detail("alpha")
+                self.assertFalse(window.detail_alias.isEnabled())
+                window._show_settings()
+                self.assertIn(
+                    "Aliases are unavailable",
+                    window.settings_alias_unused.text(),
+                )
+                self.assertFalse(window.settings_alias_cleanup.isEnabled())
+                self.assertEqual(path.read_text(encoding="utf-8"), "{not json")
                 window.close()
 
         def test_single_repo_sync_keeps_other_status_rows(self) -> None:

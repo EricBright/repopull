@@ -63,8 +63,9 @@ restored; a detail page is restored only if that repository is still present.
   (`No checks`, `No sync`, `No checks/sync`); numbers live in the subtitle so
   long counts cannot overflow the chip. Behind counts use the chip's orange.
   **Rows update as each repository is checked**, not only when the whole sweep
-  finishes. Search filters by label. Returning from a detail page keeps the
-  list's scroll position; changing the filter or search starts at the top. One
+  finishes. Search matches the label or a display name. Returning from a detail
+  page keeps the list's scroll position; changing the filter or search starts
+  at the top. One
   mouse-wheel notch moves one row and eases over a short glide, while
   fine-grained touchpad motion stays immediate. Dragging the scrollbar or
   using the keyboard stops a glide.
@@ -73,6 +74,16 @@ restored; a detail page is restored only if that repository is still present.
   reads `main · 17 commits pulled at last sync`. That is history, not a claim
   that the remote has not moved since; the next check replaces it. A force sync
   shows `hard reset to upstream at last sync` instead of a pulled count.
+
+- **Display names**: a repository can carry a local display name in the library.
+  Set or clear it with **Display name…** on the detail page. The canonical
+  label and path stay visible in the detail view and tooltip, and all
+  operations, holds, reports, logs and CLI selectors still use the canonical
+  label. Names are stored in `aliases.json` beside `config.toml`, keyed by
+  absolute repository path; they survive a refresh or remount at the same path
+  but do not follow a moved or renamed repository. Stale entries are kept until
+  explicitly removed in Settings → Storage; the canonical library order is
+  unchanged.
 
 - **Clone…** in the library header asks for a repository URL and a new folder
   name, shows the exact destination, and clones in the background with Cancel.
@@ -101,7 +112,7 @@ restored; a detail page is restored only if that repository is still present.
   tree, Git LFS, submodules, remote URL, and the last result. **Open folder**
   opens the repository in the desktop's default file manager (Dolphin on KDE);
   it uses the same Qt desktop-open call as the Git LFS help link and does not
-  spawn a shell.
+  spawn a shell. **Display name…** changes only the name shown in the library.
 - **Bulk actions** on the detail page: two switches, off by default, hold the
   repository out of **Refresh status** and/or **Sync all**. The same holds apply
   to automatic checks, the tray refresh, **Sync these**, and CLI/menu bulk runs.
@@ -167,9 +178,10 @@ window size.
 |---|---|
 | **Watching** | Watched folder with Browse and Check, search depth, ignore globs |
 | **Refresh** | Tray switch, automatic status refresh switch, pause-while-hidden switch, interval |
+| **Startup** | Launch at login, open hidden in the tray, startup delay |
 | **Network** | Delay between fetches, fetch timeout, other git timeout |
 | **Updates** | Submodules, LFS skip policy, LFS status and Help |
-| **Storage** | Config file, logs directory, log retention |
+| **Storage** | Config file, logs directory, log retention, aliases file and cleanup |
 
 The footer button reads **Saved** when there is nothing to write and
 **Save unsaved settings** when deferred edits exist. It turns amber for unsaved

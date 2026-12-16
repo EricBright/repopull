@@ -34,6 +34,7 @@ class RowView:
     count_text: str = ""
     count_color: str = ""
     hint: str = ""
+    display_label: str = ""
 
 
 _CHIP_TEXT: dict[Outcome, str] = {
@@ -189,6 +190,7 @@ class RepoRow(QFrame):
         text = QVBoxLayout()
         text.setSpacing(2)
         self.name_label = QLabel()
+        self.name_label.setTextFormat(Qt.TextFormat.PlainText)
         self.name_label.setStyleSheet("font-size: 14px; font-weight: 600;")
         self.sub_label = QLabel()
         self.sub_label.setObjectName("Faint")
@@ -220,7 +222,7 @@ class RepoRow(QFrame):
     def apply(self, view: RowView) -> None:
         """Update this row without rebuilding the list."""
         self.view = view
-        self.name_label.setText(view.label)
+        self.name_label.setText(view.display_label or view.label)
         parts = [escape(view.branch)]
         if view.detail:
             parts.append(escape(view.detail))
@@ -241,14 +243,20 @@ class RepoRow(QFrame):
             "border-radius: 10px; padding: 3px 9px;"
             "font-size: 12px; font-weight: 600;"
         )
-        self.setToolTip(
-            " · ".join(
-                part
-                for part in (view.branch, view.detail, view.count_text)
-                if part
-            )
-            + (f"\n{view.hint}" if view.hint else "")
+        tooltip = " · ".join(
+            part
+            for part in (view.branch, view.detail, view.count_text)
+            if part
         )
+        if view.display_label and view.display_label != view.label:
+            tooltip = (
+                f"Repository: {view.label}\n{tooltip}"
+                if tooltip
+                else f"Repository: {view.label}"
+            )
+        if view.hint:
+            tooltip = f"{tooltip}\n{view.hint}" if tooltip else view.hint
+        self.setToolTip(tooltip)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         self.clicked.emit(self.view.label)

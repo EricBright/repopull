@@ -58,5 +58,10 @@
   path, repopull does not follow it by filesystem UUID; choose the new folder
   in Settings. The saved UUID is still used to refuse a different filesystem at
   the configured path.
+- Display names are local to this machine and keyed by absolute repository
+  path. Moving or renaming a repository makes its alias inactive; a different
+  repository later cloned into the same path inherits the old name until it is
+  changed or cleared. Stale aliases stay in `aliases.json` until explicitly
+  removed in Settings → Storage; they never affect repository operations.
 
 For the full documentation index, see [README.md](../README.md#documentation-index).

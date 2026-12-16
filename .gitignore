@@ -18,6 +18,7 @@ dist/
 # Local runtime data. Never commit a watched folder or a run history.
 config.toml
 ui-state.json
+aliases.json
 logs/
 *.log
 

@@ -1,6 +1,6 @@
 # Packaging as an AppImage
 
-`make appimage` builds `dist/repopull-0.8.6-x86_64.AppImage`: a single file with
+`make appimage` builds `dist/repopull-0.8.7-x86_64.AppImage`: a single file with
 a bundled Python 3.13, PySide6 and `repopull`. It follows the same approach as
 AppGlider — `python-appimage` stages the AppDir, then a pinned `appimagetool`
 packs it. The staged AppDir is trimmed to the Qt modules repopull imports, so
@@ -28,7 +28,7 @@ notices, packs the image, and runs two smoke tests (GUI offscreen and
 `--cli version`). Output:
 
 ```
-dist/repopull-0.8.6-x86_64.AppImage
+dist/repopull-0.8.7-x86_64.AppImage
 dist/SHA256SUMS.txt
 ```
 
@@ -86,9 +86,9 @@ code.
 ## Run
 
 ```bash
-./dist/repopull-0.8.6-x86_64.AppImage                  # GUI
-./dist/repopull-0.8.6-x86_64.AppImage --cli status
-./dist/repopull-0.8.6-x86_64.AppImage --cli sync --only 'craft-*'
+./dist/repopull-0.8.7-x86_64.AppImage                  # GUI
+./dist/repopull-0.8.7-x86_64.AppImage --cli status
+./dist/repopull-0.8.7-x86_64.AppImage --cli sync --only 'craft-*'
 ```
 
 If FUSE is unavailable, add `--appimage-extract-and-run`.
@@ -104,12 +104,14 @@ The image is read-only, so `AppRun` uses a writable folder:
 ```
 ${XDG_CONFIG_HOME:-$HOME/.config}/repopull/
   config.toml
+  aliases.json
   logs/
 ```
 
 On first run it copies a **template with no watched folder**. Open **Settings**
 in the GUI and choose one, or edit `config.toml` / pass `--root`. The image never
 ships the developer's path. Set `REPOPULL_HOME` to use another config location.
+`aliases.json` is optional local display-name data created by the GUI.
 
 The Settings page shows the resolved logs path; it comes from
 `${XDG_CONFIG_HOME:-$HOME/.config}` at runtime, so it is correct on any machine.
