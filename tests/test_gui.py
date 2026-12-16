@@ -29,7 +29,15 @@ else:
     HAVE_PYSIDE = True
 
 if HAVE_PYSIDE:
-    from PySide6.QtCore import QCoreApplication, QEvent, Qt, QThreadPool
+    from PySide6.QtCore import (
+        QCoreApplication,
+        QEvent,
+        QPoint,
+        QPointF,
+        Qt,
+        QThreadPool,
+    )
+    from PySide6.QtGui import QWheelEvent
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -37,7 +45,12 @@ if HAVE_PYSIDE:
     from repopull.config import Config, load_config, save_config
     from repopull.diagnostics import LfsStatus
     from repopull.gui.jobs import RunTask
-    from repopull.gui.rows import row_view, unchecked_view
+    from repopull.gui.rows import (
+        ROW_PITCH,
+        ROW_SPACING,
+        row_view,
+        unchecked_view,
+    )
     from repopull.gui.settings import SETTINGS_SECTIONS
     from repopull.gui.switch import Switch
     from repopull.gui.theme import STATUS_COLORS
@@ -978,6 +991,36 @@ if HAVE_PYSIDE:
                 bar.setValue(500)
                 window._on_search("repo-2")
                 self.assertEqual(bar.value(), 0)
+                window.close()
+
+        def test_library_wheel_glides_one_row_per_notch(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(self._config(base, self._many(base)))
+                window.resize(1040, 720)
+                window.show()
+                self.app.processEvents()
+                bar = window.list.verticalScrollBar()
+                self.assertEqual(window.list.spacing(), ROW_SPACING)
+
+                event = QWheelEvent(
+                    QPointF(10, 10),
+                    QPointF(
+                        window.list.viewport().mapToGlobal(QPoint(10, 10))
+                    ),
+                    QPoint(0, 0),
+                    QPoint(0, -120),
+                    Qt.MouseButton.NoButton,
+                    Qt.KeyboardModifier.NoModifier,
+                    Qt.ScrollPhase.NoScrollPhase,
+                    False,
+                )
+                QApplication.sendEvent(window.list.viewport(), event)
+                self.app.processEvents()
+                self.assertLess(bar.value(), ROW_PITCH)
+                QTest.qWait(220)
+
+                self.assertEqual(bar.value(), ROW_PITCH)
                 window.close()
 
         def test_report_is_loaded_and_filtered(self) -> None:

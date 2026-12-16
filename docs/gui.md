@@ -64,7 +64,10 @@ restored; a detail page is restored only if that repository is still present.
   long counts cannot overflow the chip. Behind counts use the chip's orange.
   **Rows update as each repository is checked**, not only when the whole sweep
   finishes. Search filters by label. Returning from a detail page keeps the
-  list's scroll position; changing the filter or search starts at the top.
+  list's scroll position; changing the filter or search starts at the top. One
+  mouse-wheel notch moves one row and eases over a short glide, while
+  fine-grained touchpad motion stays immediate. Dragging the scrollbar or
+  using the keyboard stops a glide.
 
   After a sync that moved commits, the chip is `Up to date` and the subtitle
   reads `main · 17 commits pulled at last sync`. That is history, not a claim

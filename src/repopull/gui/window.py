@@ -44,7 +44,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
     QListWidgetItem,
     QMainWindow,
     QMenu,
@@ -86,7 +85,15 @@ from repopull.gui.clone_dialog import CloneDialog
 from repopull.gui.instance import Channel
 from repopull.gui.jobs import CloneTask, RunTask
 from repopull.gui.lfs_help import LfsHelpDialog
-from repopull.gui.rows import RepoRow, RowView, row_view, unchecked_view
+from repopull.gui.rows import (
+    ROW_HEIGHT,
+    ROW_SPACING,
+    RepoRow,
+    RowView,
+    row_view,
+    unchecked_view,
+)
+from repopull.gui.scrolling import SmoothListWidget
 from repopull.gui.settings import (
     SETTINGS_SECTIONS,
     SettingRow,
@@ -563,12 +570,11 @@ class MainWindow(QMainWindow):
         self.banner.hide()
         layout.addWidget(self.banner)
 
-        self.list = QListWidget()
-        self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-        self.list.setVerticalScrollMode(
-            QAbstractItemView.ScrollMode.ScrollPerPixel
+        self.list = SmoothListWidget(
+            row_height=ROW_HEIGHT,
+            row_spacing=ROW_SPACING,
         )
-        self.list.setSpacing(6)
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.list, 1)
 
         self.empty_label = QLabel("")
@@ -1926,6 +1932,7 @@ class MainWindow(QMainWindow):
         """
         self._update_nav_counts()
         visible = self._visible_rows()
+        self.list.stop_glide()
         bar = self.list.verticalScrollBar()
         previous_scroll = bar.value() if preserve_scroll else 0
 
@@ -1933,7 +1940,7 @@ class MainWindow(QMainWindow):
         self.row_widgets = {}
         for view in visible:
             item = QListWidgetItem()
-            item.setSizeHint(QSize(0, 58))
+            item.setSizeHint(QSize(0, ROW_HEIGHT))
             self.list.addItem(item)
             widget = RepoRow(view)
             widget.clicked.connect(self._open_detail)
@@ -1971,6 +1978,7 @@ class MainWindow(QMainWindow):
             bar.setValue(min(previous_scroll, bar.maximum()))
         else:
             bar.setValue(0)
+        self.list.stop_glide()
 
     def _update_nav_counts(self) -> None:
         report_rows = self._report_rows()

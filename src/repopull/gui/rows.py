@@ -13,6 +13,11 @@ from repopull.gui.theme import STATUS_COLORS, rgba
 from repopull.models import Outcome, Row
 
 
+ROW_HEIGHT = 58
+ROW_SPACING = 6
+ROW_PITCH = ROW_HEIGHT + ROW_SPACING
+
+
 @dataclass(frozen=True, slots=True)
 class RowView:
     """What one library row should say.
@@ -175,7 +180,7 @@ class RepoRow(QFrame):
         self.view = view
         self.setObjectName("RepoRow")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFixedHeight(58)
+        self.setFixedHeight(ROW_HEIGHT)
 
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 8, 14, 8)

@@ -965,4 +965,29 @@ scan rebuilds it. This happens at launch and when the root changes in Settings.
 library, even when a repository name repeats. Switching back also starts without
 history until the next scan, which is the price of not guessing.
 
+## 50. Wheel scrolling is a row-based policy, not a Qt default
+
+**Context:** The library uses `ScrollPerPixel`, but Qt's default wheel handler
+still multiplies one detent by the platform wheel-line count and the item step.
+That produced a multi-row jump that was hard to follow with the eye, and the
+amount was tied to Qt's internal step rather than to the row layout.
+
+**Decision:** `SmoothListWidget` owns the wheel path. A small frozen
+`WheelScrollPolicy` states the only tuning points: rows per ordinary notch and
+glide time. The widget converts those rows with the same height and spacing
+constants the library uses for its items, animates a floating target so
+high-resolution angles accumulate instead of rounding away, and retargets from
+the current position when wheel events arrive quickly. Pixel deltas, which are
+already fine-grained touchpad motion, are applied directly in preference to an
+angle delta on the same event. The default Qt wheel path is not called.
+Scrollbar input, keyboard scrolling, range changes, list rebuilds, and hiding
+the library cancel the glide and resynchronize the target.
+
+**Consequences:** A notch advances one row and a quick series of notches
+accumulates; changing the row geometry or the feel requires editing one named
+policy or the shared constants, not finding magic numbers in the view. The
+cost is a little custom Qt event handling, covered by offscreen tests for
+touchpad precedence, fractional accumulation, retargeting, clamping, and
+cancellation.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).
