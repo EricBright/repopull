@@ -1,6 +1,6 @@
 # Packaging as an AppImage
 
-`make appimage` builds `dist/repopull-0.8.5-x86_64.AppImage`: a single file with
+`make appimage` builds `dist/repopull-0.8.6-x86_64.AppImage`: a single file with
 a bundled Python 3.13, PySide6 and `repopull`. It follows the same approach as
 AppGlider — `python-appimage` stages the AppDir, then a pinned `appimagetool`
 packs it. The staged AppDir is trimmed to the Qt modules repopull imports, so
@@ -28,7 +28,7 @@ notices, packs the image, and runs two smoke tests (GUI offscreen and
 `--cli version`). Output:
 
 ```
-dist/repopull-0.8.5-x86_64.AppImage
+dist/repopull-0.8.6-x86_64.AppImage
 dist/SHA256SUMS.txt
 ```
 
@@ -55,6 +55,12 @@ are kept; the build also refuses any image above 60 MB.
 `src/`, so adding a new Qt module to the app fails the suite until the trim is
 updated.
 
+Qt's Linux system tray uses its D-Bus StatusNotifierItem backend on Wayland.
+`libQt6DBus.so.6` stays in the image because `libQt6Gui` lists it as a needed
+library, even though the app never imports the Python `QtDBus` binding. Do not
+add `QtDBus` to the keep-list for tray support; the C++ library is already
+reachable through the dependency walk.
+
 ## Update information
 
 Every image carries an update-information string in its `.upd_info` section,
@@ -80,9 +86,9 @@ code.
 ## Run
 
 ```bash
-./dist/repopull-0.8.5-x86_64.AppImage                  # GUI
-./dist/repopull-0.8.5-x86_64.AppImage --cli status
-./dist/repopull-0.8.5-x86_64.AppImage --cli sync --only 'craft-*'
+./dist/repopull-0.8.6-x86_64.AppImage                  # GUI
+./dist/repopull-0.8.6-x86_64.AppImage --cli status
+./dist/repopull-0.8.6-x86_64.AppImage --cli sync --only 'craft-*'
 ```
 
 If FUSE is unavailable, add `--appimage-extract-and-run`.
@@ -107,6 +113,21 @@ ships the developer's path. Set `REPOPULL_HOME` to use another config location.
 
 The Settings page shows the resolved logs path; it comes from
 `${XDG_CONFIG_HOME:-$HOME/.config}` at runtime, so it is correct on any machine.
+
+## Other package formats
+
+Only the AppImage and the source checkout are shipped. An rpm or deb would be
+unsandboxed like the AppImage, but would use the distribution's Qt/PySide6 and
+its installed launcher instead of the bundled runtime; its tray path and
+autostart resolution would need a pass against that Qt version.
+
+A Flatpak would be a separate packaging project. Its manifest would need D-Bus
+access to `org.kde.StatusNotifierWatcher` for StatusNotifier tray icons, and
+possibly ownership of the tray item's bus name depending on the Qt build.
+Autostart would need a Flatpak-aware command or the Background portal instead of
+the current `$APPIMAGE`/installed-executable entry, and the watched repository
+folder would need explicit filesystem or portal access. None of those are
+currently implemented.
 
 ## Versioning
 

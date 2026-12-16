@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.6 — 2026-12-16
+
+- The library now moves one row per mouse-wheel notch with a short ease-out
+  glide. High-resolution wheel deltas accumulate, touchpad motion stays
+  immediate, and keyboard, scrollbar, rebuild and hide input stop a glide.
+- A `--hidden` start now creates its tray icon immediately and waits up to ten
+  seconds for a late tray host before falling back to the window. A second
+  launch can show the window early, later tray discovery never hides it, and
+  closing to the tray requires current tray availability. Settings and closing
+  recheck availability, while quitting stops the watch.
+- The watched path remains authoritative when a removable disk remounts at a
+  different path. The UUID guard still refuses a different filesystem at the
+  configured path; automatically following the disk elsewhere is deliberately
+  deferred rather than guessed.
+
 ## 0.8.5 — 2026-12-15
 
 - Repository discovery now sorts labels case-insensitively, so names that start

@@ -54,5 +54,9 @@
   unwatched until the next refresh or **Try again**. The probe is a path
   check, not a udev or udisks subscription, so there is a delay of up to 5 s
   even after the mount lands.
+- The watched path is authoritative. If a disk is remounted at a different
+  path, repopull does not follow it by filesystem UUID; choose the new folder
+  in Settings. The saved UUID is still used to refuse a different filesystem at
+  the configured path.
 
 For the full documentation index, see [README.md](../README.md#documentation-index).

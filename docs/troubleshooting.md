@@ -38,7 +38,9 @@ The watched disk is probably not mounted, or the folder moved. Run
 `./repopull.sh where` to see the exact path and where it came from, then either
 mount the disk, copy [`config.example.toml`](../config.example.toml) to
 `config.toml`, and edit `root`, or run with `--root PATH` for one run.
-`repopull` prints those same steps when it fails.
+`repopull` prints those same steps when it fails. If the disk is now mounted at
+a different path, repopull will not follow it by UUID; choose the new watched
+folder in Settings.
 
 **"`<path>` isn't accessible yet — the disk may still be mounting" / `where` says `inaccessible`.**
 The path exists but cannot be read, which is what a mount in progress looks

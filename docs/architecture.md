@@ -153,11 +153,14 @@ writing a separate JSON file.
   repair, all against temporary directories.
 - `tests/test_selection.py`, `tests/test_version.py` — menu parser and version
   consistency.
+- `tests/test_scrolling.py` — row-based wheel distance, fractional high
+  resolution deltas, retargeting, clamping and glide cancellation.
 - `tests/test_icons.py`, `tests/test_docs.py` — icon assets/window icon; README
   entry-load cap, registry completeness, and registry backlinks.
 - `tests/test_completions.py` — the declared table against the real parser, the
   bash script run under `bash` with `COMP_WORDS` set, and fish/bash syntax
   checks. The scripts run only where the shell is installed; CI has bash.
+- `tests/test_soak.py` — resource-soak analysis and regression detection.
 
 No test touches the real watched repositories or the network. The
 [test falsifiability audit](test-falsifiability.md) records the 0.2.3 run
@@ -174,6 +177,8 @@ audit records the totals.
 | `app.py` | QApplication, icon, argument parsing, screenshot and smoke-test modes |
 | `window.py` | Sidebar, library, detail, settings, run orchestration |
 | `rows.py` | Repository row and status chip |
+| `scrolling.py` | Row-based wheel policy and animated list scrolling |
+| `clone_dialog.py` | Clone URL/name dialog and its validation feedback |
 | `lfs_help.py` | Read-only Git LFS install/enable dialog |
 | `jobs.py` | `RunTask(QRunnable)` holding the same lock; Qt signals |
 | `instance.py` | Local socket that lets a second launch raise the running window |

@@ -1019,4 +1019,32 @@ its tray controls. The implementation uses only Qt's public tray API and adds
 no packaging-specific path or preference; a future Flatpak would need its own
 D-Bus and filesystem permissions to reach the same path.
 
+## 52. The watched path is authoritative; do not follow a remount by UUID
+
+**Context:** The watched root lives on a removable filesystem. `root-state.json`
+records its path, filesystem UUID, mount source, device, and repository count,
+and discovery refuses a different UUID at the configured path. A disk that
+remounts at a different path is not followed: the configured path is missing and
+the GUI's ten-minute wait probes that path, not the filesystem UUID. That gap
+looks like a candidate for automatic recovery. It is not a safe small change.
+The watched root is usually a subdirectory of the mount, the state does not
+record the old mount point or relative subdirectory, and a matching UUID alone
+does not prove that the same watched tree is there. Bind mounts, subvolumes and
+cloned UUIDs make the lookup ambiguous, and changing the watched folder either
+discards saved results or risks carrying labels to a different library.
+
+**Decision:** The configured `root` stays authoritative. Repopull does not
+automatically switch to another mount point when the saved UUID appears
+elsewhere. The existing same-path probe, UUID refusal, repair flow, and explicit
+Settings selection remain. A future explicit re-link could record the mount
+point and relative path, require an unambiguous same-UUID candidate, verify the
+candidate, and ask for confirmation; that is deliberately not implemented now.
+
+**Consequences:** A disk that mounts at a different path stays unwatched until
+the user selects it; the window does not silently start scanning another tree
+or replace the saved result history. This leaves a documented convenience gap,
+not a data-safety gap: the UUID guard at the configured path still refuses a
+different filesystem. Revisit this only if remounts at a new path become a real
+operational problem, or as a separately scoped explicit re-link feature.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).
