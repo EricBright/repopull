@@ -48,7 +48,9 @@ The Rust decision remains gated and no Rust is built.
   the window sooner, and later tray discovery never hides it. The watched path
   stays authoritative when a disk remounts at a different path; automatic UUID
   re-linking is deliberately deferred (decision 52). 480 tests, 1 expected
-  failure, mypy strict clean, `make audit` clean, README 1,652 words.
+  failure, mypy strict clean, `make audit` clean, README 1,652 words. The
+  GitHub release is marked Latest, and CI is green on 3.11, 3.13 and 3.15 for
+  the release commit.
 - **AppImage 0.8.6:** `dist/repopull-0.8.6-x86_64.AppImage`, 46,250,488 bytes,
   SHA-256 `432eb4fd...41359256`, with `repopull-0.8.6-x86_64.AppImage.zsync`
   (158,383 bytes, `775b33e7...20200556`). `--cli version` reports 0.8.6,
@@ -306,7 +308,9 @@ The Rust decision remains gated and no Rust is built.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the tree is clean at tag `v0.8.6`, and that release is current.
+  the tree is clean; tag `v0.8.6` is the release snapshot, with this handoff
+  commit after it. That release is Latest, and CI is green on 3.11, 3.13 and
+  3.15.
 
 ## Language decision: Python first; no Rust wrappers
 
