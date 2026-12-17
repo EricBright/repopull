@@ -46,7 +46,8 @@ The Rust decision remains gated and no Rust is built.
   ready."; a new scan error replaces the old message, and unrelated messages
   such as a settings save are left alone. 496 tests, 1 expected failure, mypy
   strict clean, `make audit` clean, README 1,671 words. Decision 54 records the
-  rule.
+  rule. The GitHub release is marked Latest, and CI is green on 3.11, 3.13 and
+  3.15 for the release commit.
 - **AppImage 0.8.8:** `dist/repopull-0.8.8-x86_64.AppImage`, 46,262,776 bytes,
   SHA-256 `c5260f36...446c4b02`, with `repopull-0.8.8-x86_64.AppImage.zsync`
   (158,425 bytes, `ac00bbd2...e236c4a7`). `--cli version` reports 0.8.8,
@@ -335,7 +336,7 @@ The Rust decision remains gated and no Rust is built.
   frames), `py-spy dump --pid <python pid>` (an idle
   `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
   below it), and `journalctl --user -b | grep 'no outputs'`.
-- **Next:** 0.8.8 is the current release. Known follow-ups: native zsh
+- **Next:** 0.8.8 is the latest published release. Known follow-ups: native zsh
   completion, signature-key setup before any self-replacement, and the accepted
   gaps in [limitations.md](limitations.md). Automatic re-linking of a watched
   disk that mounts at a different path is deliberately deferred (decision 52).
@@ -345,7 +346,8 @@ The Rust decision remains gated and no Rust is built.
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
   the tree is clean; tag `v0.8.8` is the release snapshot, with this handoff
-  commit after it. That release is current.
+  commit after it. That release is Latest, and CI is green on 3.11, 3.13 and
+  3.15.
 
 ## Language decision: Python first; no Rust wrappers
 
