@@ -132,7 +132,9 @@ then scans as soon as it can. The message shows the wait, the reason is written
 to stderr (the journal, under `app-repopull@autostart.service`), and the wait
 stops on the first successful scan. **Try again** runs the scan immediately
 instead of waiting for the next probe; it is offered for any failed scan, not
-only a missing folder.
+only a missing folder. A scan that completes successfully replaces the wait or
+failure message with `Watched folder ready.`; a message from a different
+action, such as a settings save, is left in place.
 
 Giving up is deliberate: a path that never appears or never becomes readable,
 or a folder that exists but holds no repositories, is a real problem and stays

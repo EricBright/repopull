@@ -1080,4 +1080,25 @@ local file and two small UI actions, with no git change, background job, or
 per-repository metadata scan. Stale entries can remain; they are ignored unless
 their exact path is currently discovered, and cleanup is explicit.
 
+## 54. A recovered scan replaces only its own status message
+
+**Context:** The status bar is written by scan failures, the root wait,
+**Try again**, and run progress. A successful scan loaded the library but
+wrote nothing there, so after the root wait gave up, a later recovery left
+"Gave up waiting..." under a loaded library. Always writing a success message
+on scan completion would instead overwrite something newer, such as a
+settings save or a run already in progress.
+
+**Decision:** The window marks the status-bar line when it belongs to the scan
+flow: a scan failure, the root-wait probe finding or giving up on the folder,
+**Try again**, and a sweep that found the watched folder missing. A completed
+scan replaces only a marked line, with "Watched folder ready." on success or
+the new scan error on failure. Any other status update clears the marker and
+is left alone when the scan completes.
+
+**Consequences:** A recovered scan cannot leave a stale watched-folder failure
+on screen, and a late scan completion cannot erase a newer clone, save or run
+message. The marker is in-memory UI state; it is not persisted or included in
+reports or configuration.
+
 For the full documentation index, see [README.md](../README.md#documentation-index).

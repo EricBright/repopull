@@ -181,6 +181,9 @@ if HAVE_PYSIDE:
                 self.assertIsNone(window.discovery_error)
                 self.assertFalse(window.root_wait_timer.isActive())
                 self.assertTrue(window.retry_button.isHidden())
+                self.assertEqual(
+                    window.status_message.text(), "Watched folder ready."
+                )
                 window.close()
 
         def test_the_root_wait_gives_up_after_its_window(self) -> None:
@@ -216,6 +219,33 @@ if HAVE_PYSIDE:
 
                 self.assertEqual([ref.label for ref in window.refs], ["alpha"])
                 self.assertIsNone(window.discovery_error)
+                window.close()
+
+        def test_try_again_clears_a_give_up_status(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                root = base / "repos"
+                window = MainWindow(self._config(base, root))
+                window._root_wait_deadline = time.monotonic() - 1.0
+                window._root_wait_due()
+                self.assertIn("Gave up waiting", window.status_message.text())
+
+                (root / "alpha" / ".git").mkdir(parents=True)
+                window.retry_button.click()
+                for _ in range(200):
+                    self.app.processEvents()
+                    if window.refs:
+                        break
+                    QTest.qWait(10)
+
+                self.assertEqual([ref.label for ref in window.refs], ["alpha"])
+                self.assertIsNone(window.discovery_error)
+                self.assertNotIn(
+                    "Gave up waiting", window.status_message.text()
+                )
+                self.assertEqual(
+                    window.status_message.text(), "Watched folder ready."
+                )
                 window.close()
 
         def test_a_present_root_does_not_start_the_wait(self) -> None:
@@ -256,6 +286,26 @@ if HAVE_PYSIDE:
                 self.assertEqual(window.visible_row_count(), 3)
                 self.assertIsNone(window.discovery_error)
                 self.assertFalse(window.startup_timer.isActive())
+                window.request_quit()
+
+        def test_a_completed_scan_leaves_a_newer_status_alone(self) -> None:
+            with tempfile.TemporaryDirectory() as tmp:
+                base = Path(tmp)
+                window = MainWindow(
+                    self._config(base, self._tree(base)),
+                    discover_async=True,
+                )
+                # Set while the scan is in flight, so its completion arrives
+                # after this message and must not replace it.
+                window._flash("Saved config.toml")
+
+                QThreadPool.globalInstance().waitForDone(2_000)
+                self.app.processEvents()
+
+                self.assertEqual(window.visible_row_count(), 3)
+                self.assertEqual(
+                    window.status_message.text(), "Saved config.toml"
+                )
                 window.request_quit()
 
         def test_a_zero_startup_delay_scans_at_once(self) -> None:

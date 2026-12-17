@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.8 — 2026-12-17
+
+- A successful rescan now clears the watched-folder status it was showing.
+  After "Gave up waiting..." the status bar changes to "Watched folder ready."
+  when the folder returns through **Try again** or the mount probe, instead of
+  leaving the failure line under a loaded library. A newer scan error replaces
+  the old message with the new reason, and an unrelated message such as a
+  settings save is left alone.
+
 ## 0.8.7 — 2026-12-16
 
 - The library can show a local display name for a repository. Set or clear it

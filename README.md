@@ -15,10 +15,10 @@ packages; the optional GUI needs PySide6, and the AppImage (x86_64) bundles both
 
 ## Status
 
-**Current release: 0.8.7.** 494 tests and `mypy --strict` pass. The 0.8.7
+**Current release: 0.8.8.** 496 tests and `mypy --strict` pass. The 0.8.8
 AppImage is 46 MB, lets the library show local display names, moves one row per
 wheel notch, survives a late disk or tray host, and runs an overdue check at
-login. The
+login. A successful recovery clears the stale watched-folder status. The
 [test audit](docs/test-falsifiability.md) covers 0.2.3 and the 2026-11-07
 re-audit covers 0.4.13; [CHANGELOG.md](CHANGELOG.md) records each release.
 
@@ -130,14 +130,14 @@ importable, otherwise it lets `uv` provide it for that run.
 
 ```bash
 make appimage
-./dist/repopull-0.8.7-x86_64.AppImage
+./dist/repopull-0.8.8-x86_64.AppImage
 ```
 
 The image bundles Python 3.13, PySide6 and repopull. Run the CLI from it with
 `--cli`:
 
 ```bash
-./dist/repopull-0.8.7-x86_64.AppImage --cli status
+./dist/repopull-0.8.8-x86_64.AppImage --cli status
 ```
 
 It keeps `config.toml`, `aliases.json` and logs in `~/.config/repopull` (or
@@ -234,7 +234,7 @@ make audit       # check packaging pins against known advisories
 make soak        # CLI resource soak against throwaway local repos
 make soak-qt     # Qt window create/close soak
 make gui         # launch the optional PySide6 interface
-make appimage    # build dist/repopull-0.8.7-x86_64.AppImage
+make appimage    # build dist/repopull-0.8.8-x86_64.AppImage
 make bump        # increment the patch version
 make release     # check, bump the patch, build the AppImage
 ```

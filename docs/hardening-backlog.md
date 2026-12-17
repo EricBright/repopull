@@ -38,8 +38,25 @@ Action 5 adds CI guardrails. `make test` runs under `-X dev -X faulthandler
 update and pin policy is in [packaging.md](packaging.md#updates-and-dependency-checks).
 The Rust decision remains gated and no Rust is built.
 
-## Current state and next session (2026-12-16)
+## Current state and next session (2026-12-17)
 
+- **Release 0.8.8:** tag `v0.8.8`,
+  <https://github.com/EricBright/repopull/releases/tag/v0.8.8>. A completed
+  rescan now replaces its own failure or wait status with "Watched folder
+  ready."; a new scan error replaces the old message, and unrelated messages
+  such as a settings save are left alone. 496 tests, 1 expected failure, mypy
+  strict clean, `make audit` clean, README 1,671 words. Decision 54 records the
+  rule.
+- **AppImage 0.8.8:** `dist/repopull-0.8.8-x86_64.AppImage`, 46,262,776 bytes,
+  SHA-256 `c5260f36...446c4b02`, with `repopull-0.8.8-x86_64.AppImage.zsync`
+  (158,425 bytes, `ac00bbd2...e236c4a7`). `--cli version` reports 0.8.8,
+  `.upd_info` carries the `gh-releases-zsync` string, the `.zsync` SHA-1 matches
+  the image's (`a568e3a3...e20a772`), `sha256sum -c SHA256SUMS.txt` passes, the
+  offscreen smoke test shows 2 rows on a two-repository fixture and the build's
+  own smoke showed 61 rows on the configured watched root. The extracted GUI
+  contains `_flash_discovery` and the "Watched folder ready." message, and its
+  metadata reports 0.8.8, so the image is not stale. It keeps the pinned 3.13
+  runtime.
 - **Release 0.8.7:** tag `v0.8.7`,
   <https://github.com/EricBright/repopull/releases/tag/v0.8.7>. Repositories
   can have local display names in the library, editable from the detail page,
@@ -318,7 +335,7 @@ The Rust decision remains gated and no Rust is built.
   frames), `py-spy dump --pid <python pid>` (an idle
   `main (repopull/gui/app.py:149)` means the app is healthy and the loss is
   below it), and `journalctl --user -b | grep 'no outputs'`.
-- **Next:** 0.8.7 is the latest published release. Known follow-ups: native zsh
+- **Next:** 0.8.8 is the current release. Known follow-ups: native zsh
   completion, signature-key setup before any self-replacement, and the accepted
   gaps in [limitations.md](limitations.md). Automatic re-linking of a watched
   disk that mounts at a different path is deliberately deferred (decision 52).
@@ -327,9 +344,8 @@ The Rust decision remains gated and no Rust is built.
 - **Resume with:** `make dev-env` once (it builds `.venv` with PySide6 and the
   pinned tools), then `make check PYTHON=.venv/bin/python` and `make audit
   PYTHON=.venv/bin/python`. Run `make appimage` if the image needs rebuilding;
-  the tree is clean; tag `v0.8.7` is the release snapshot, with this handoff
-  commit after it. That release is Latest, and CI is green on 3.11, 3.13 and
-  3.15.
+  the tree is clean; tag `v0.8.8` is the release snapshot, with this handoff
+  commit after it. That release is current.
 
 ## Language decision: Python first; no Rust wrappers
 

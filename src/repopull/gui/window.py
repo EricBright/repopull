@@ -295,6 +295,7 @@ class MainWindow(QMainWindow):
         self.refs: list[RepoRef] = []
         self.discovery_error: str | None = None
         self._scanning = discover_async
+        self._discovery_status_shown = False
         self._startup_pending = False
         self._root_wait_deadline: float | None = None
         self._root_wait_logged = False
@@ -1683,6 +1684,11 @@ class MainWindow(QMainWindow):
                 self.discovery_error = self._root_state_message(check)
             else:
                 self.discovery_error = None
+        if self._discovery_status_shown:
+            if self.discovery_error is not None:
+                self._flash_discovery(self.discovery_error)
+            else:
+                self._flash("Watched folder ready.")
         self._settle_root_wait()
         self._render_library()
         self._update_status_block()
@@ -1706,7 +1712,7 @@ class MainWindow(QMainWindow):
         self._render_library()
         self._update_status_block()
         self._schedule_auto_refresh()
-        self._flash(message)
+        self._flash_discovery(message)
 
     def _root_state_message(self, check: RootStateCheck) -> str:
         """Turn a failed root check into the action the library can offer."""
@@ -1852,7 +1858,7 @@ class MainWindow(QMainWindow):
             self._stop_root_wait()
             if self._scanning:
                 return
-            self._flash("Watched folder found; scanning it now.")
+            self._flash_discovery("Watched folder found; scanning it now.")
             self._start_discovery()
             return
         if time.monotonic() >= self._root_wait_deadline:
@@ -1867,12 +1873,12 @@ class MainWindow(QMainWindow):
                 root is not None
                 and root_condition(root) is RootCondition.INACCESSIBLE
             ):
-                self._flash(
+                self._flash_discovery(
                     "Gave up waiting; the watched folder is still not "
                     "accessible."
                 )
             else:
-                self._flash(
+                self._flash_discovery(
                     "Gave up waiting for the watched folder; it is still "
                     "missing."
                 )
@@ -1904,6 +1910,7 @@ class MainWindow(QMainWindow):
     def _retry_discovery(self) -> None:
         """Scan again after a failure the user has hopefully fixed."""
         self._stop_root_wait()
+        self._flash_discovery("Scanning the watched folder…")
         self._start_discovery()
 
     def _repair_root_state(self) -> None:
@@ -3599,7 +3606,9 @@ class MainWindow(QMainWindow):
             message += " · network unavailable"
         if self._root_wait_deadline is not None:
             message += " · watched folder is missing; waiting for it"
-        self._flash(message)
+            self._flash_discovery(message)
+        else:
+            self._flash(message)
         self._update_tray_tooltip()
         self._refresh_lfs_status()
         self._schedule_auto_refresh()
@@ -3659,3 +3668,17 @@ class MainWindow(QMainWindow):
 
     def _flash(self, message: str) -> None:
         self.status_message.setText(message)
+        self._discovery_status_shown = False
+
+    def _flash_discovery(self, message: str) -> None:
+        """Show a scan message that the next completed scan replaces.
+
+        The status bar has no owner. A failed scan, the root wait and
+        **Try again** all write there, but a completed scan used to write
+        nothing, so a successful recovery left "Gave up waiting..." under a
+        fully loaded library. This marker lets the completion path replace
+        its own message without overwriting something newer, such as
+        "Saved ..." or a run's progress.
+        """
+        self._flash(message)
+        self._discovery_status_shown = True
